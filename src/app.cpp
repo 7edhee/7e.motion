@@ -185,7 +185,7 @@ void App::license() {
     std::string text;
     { wchar_t exe[MAX_PATH]={0}; GetModuleFileNameW(nullptr,exe,MAX_PATH); std::wstring p=exe; size_t s=p.find_last_of(L"\\/"); if(s!=std::wstring::npos)p.resize(s); std::string path=wtoa(p)+"\\LICENSE";
       std::string buf; FILE* f=nullptr; fopen_s(&f,path.c_str(),"rb"); if(f){ char tmp[4096]; size_t n; while((n=fread(tmp,1,sizeof tmp,f))>0) buf.append(tmp,n); fclose(f);} text=buf; }
-    if (text.empty()) text = "MIT License\n\nCopyright (c) 2026 7edhee\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software...\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND.";
+    if (text.empty()) text = "7e.motion - Proprietary License\n\nCopyright (c) 2026 7edhee. All rights reserved.\n\nThis software is NOT open source. No permission to copy, modify, distribute, sublicense, or sell.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND.";
     std::string f = header();
     f += color::accent; f += color::bold; f += "  License"; f += color::reset; f += "\n\n";
     // simple wrap
