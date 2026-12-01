@@ -1,0 +1,59 @@
+#include "term.h"
+#include <windows.h>
+#include <conio.h>
+#include <cstdio>
+
+namespace sevene {
+
+Term::Term() {
+    out_ = GetStdHandle(STD_OUTPUT_HANDLE);
+    in_  = GetStdHandle(STD_INPUT_HANDLE);
+    GetConsoleMode((HANDLE)out_, &savedOut_);
+    GetConsoleMode((HANDLE)in_, &savedIn_);
+    savedCp_ = GetConsoleOutputCP();
+    SetConsoleMode((HANDLE)out_, savedOut_ | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    SetConsoleOutputCP(CP_UTF8);
+    buf_.reserve(8192);
+    const char* init = "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[3J\x1b[H";
+    DWORD w = 0; WriteFile((HANDLE)out_, init, (DWORD)std::char_traits<char>::length(init), &w, nullptr);
+}
+
+Term::~Term() {
+    const char* done = "\x1b[0m\x1b[?25h\x1b[?1049l";
+    DWORD w = 0; WriteFile((HANDLE)out_, done, (DWORD)std::char_traits<char>::length(done), &w, nullptr);
+    if (out_) SetConsoleMode((HANDLE)out_, savedOut_);
+    if (in_)  SetConsoleMode((HANDLE)in_, savedIn_);
+    if (savedCp_) SetConsoleOutputCP(savedCp_);
+}
+
+int Term::rows() const {
+    CONSOLE_SCREEN_BUFFER_INFO csbi{};
+    if (GetConsoleScreenBufferInfo((HANDLE)out_, &csbi)) return csbi.srWindow.Bottom - csbi.srWindow.Top + 1;
+    return 24;
+}
+
+void Term::present(const std::string& frame) {
+    // home, content, clear-to-end. single write.
+    buf_.clear();
+    buf_.append("\x1b[?25l\x1b[H").append(frame).append("\x1b[0J");
+    DWORD w = 0; WriteFile((HANDLE)out_, buf_.data(), (DWORD)buf_.size(), &w, nullptr);
+}
+
+void Term::clear() { const char* s = "\x1b[2J\x1b[3J\x1b[H"; DWORD w=0; WriteFile((HANDLE)out_, s, (DWORD)std::char_traits<char>::length(s), &w, nullptr); }
+void Term::title(const wchar_t* t) { SetConsoleTitleW(t); }
+
+KeyEvent Term::readKey() {
+    KeyEvent ev; int c = _getch();
+    if (c == 0x00 || c == 0xE0) {
+        int c2 = _getch();
+        switch (c2) { case 72: ev.key=Key::Up; break; case 80: ev.key=Key::Down; break; case 75: ev.key=Key::Left; break; case 77: ev.key=Key::Right; break; }
+        return ev;
+    }
+    if (c == '\r' || c == '\n') ev.key = Key::Enter;
+    else if (c == 27) ev.key = Key::Escape;
+    else if (c == '\b' || c == 127) ev.key = Key::Backspace;
+    else { ev.key = Key::Char; ev.ch = (char)c; }
+    return ev;
+}
+
+}

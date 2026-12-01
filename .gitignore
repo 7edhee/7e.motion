@@ -1,0 +1,10 @@
+build/
+dist/
+.vs/
+*.obj
+*.pdb
+*.exe
+*.lib
+*.exp
+*.res
+*.user
