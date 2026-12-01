@@ -1,6 +1,6 @@
-﻿# 7e.motion 1.1.0
+# 7e.motion 1.1.0
 
-**Separate release** (own tag `1.1.0`, own assets, own description). Not open source. Copyright (c) 2026 7edhee. All rights reserved. No `Motion CLI`.
+**Separate release** (own tag `1.1.0`, own assets, own description). Not open source. Copyright (c) 2026 7edhee. All rights reserved. 
 
 ## Summary
 Rebuilt `7e.motion` 1.1.0 — tiny terminal live-wallpaper for Windows. Settings rearranged, flicker fixed, separate releases.
@@ -21,7 +21,7 @@ Rebuilt `7e.motion` 1.1.0 — tiny terminal live-wallpaper for Windows. Settings
 - Full-screen `\x1b[2J` clear (caused flicker).
 - Stale `on`+`off` remnants.
 - Re-uploading assets onto an existing release tag.
-- No `Motion CLI` credit. (none in prior 1.0.0 either.)
+- No extra credits.
 
 ## Fixed
 - Terminal **flicker** when moving through functions.
