@@ -259,7 +259,7 @@ void App::settings() {
             f += color::accentDim; f += "  "; f += r.value; f += color::reset; f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter toggle/change · esc back"; f += color::reset;
-        term_.clear(); term_.present(f);
+        term_.present(f);
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + total) % total;
@@ -309,7 +309,7 @@ void App::menu() {
             f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter · esc quit"; f += color::reset;
-        term_.clear(); term_.present(f); // full redraw; no overlap with previous page
+        term_.present(f); // flicker-free; clears line+to-end; no overlap with previous page
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;

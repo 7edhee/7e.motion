@@ -41,9 +41,14 @@ int Term::rows() const {
 }
 
 void Term::present(const std::string& frame) {
-    // home, content, clear-to-end + clear line. single write. no stale remnants.
+    // flicker-free single frame: synchronized update + home + clear-line + clear-to-end.
+    // No full-screen clear (that causes flicker); per-line clearing removes stale remnants.
     buf_.clear();
-    buf_.append("\x1b[?25l\x1b[H\x1b[K").append(frame).append("\x1b[0J\x1b[K");
+    buf_.append("\x1b[?2026h")            // begin synchronized update (atomic, no tearing/flicker)
+        .append("\x1b[?25l\x1b[H")        // hide cursor + home
+        .append(frame)
+        .append("\x1b[0J\x1b[K")          // clear to end of screen + line
+        .append("\x1b[?2026l");           // end synchronized update -> single repaint
     DWORD w = 0; WriteFile((HANDLE)out_, buf_.data(), (DWORD)buf_.size(), &w, nullptr);
 }
 
