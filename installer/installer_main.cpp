@@ -1,4 +1,4 @@
-// 7e.motion - tiny terminal interactive installer. No Motion CLI. Not open source. (c) 2026 7edhee.
+// 7e.motion - tiny terminal interactive installer. Not open source. (c) 2026 7edhee.
 // Installs portable 7e.motion.exe + shortcuts + PATH + uninstall. `--uninstall`.
 #include <windows.h>
 #include <winhttp.h>
