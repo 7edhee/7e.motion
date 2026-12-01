@@ -197,60 +197,94 @@ void App::license() {
 }
 
 void App::settings() {
-    int sel = 0; const int N = 12;
+    int sel = 0;
     const char* kAutoPause[] = { "Maximized + Fullscreen", "Fullscreen only", "App focused", "Never" };
+
+    struct Row { bool header; std::string text; std::string value; int action; };
+    // action ids
+    enum {
+        A_PERF=0, A_PAUSEMODE, A_PFS, A_PMAX, A_PFOCUS, A_PBATT,
+        A_QUALITY, A_FPS, A_LOWEND, A_SPEED, A_SOUND, A_AUTOSTART
+    };
+
     while (true) {
         Settings& s = m_settings;
-        std::string rows[N];
-        rows[0]  = std::string("Auto performance") + "    " + (s.autoPerformance ? "on" : "off");
-        rows[1]  = std::string("Auto-pause mode") + "    " + kAutoPause[s.autoPauseMode];
-        rows[2]  = std::string("Pause when fullscreen") + "    " + (s.pausingFullscreen() ? "on" : "off");
-        rows[3]  = std::string("Pause when maximized") + "    " + (s.pausingMaximized() ? "on" : "off");
-        rows[4]  = std::string("Pause when app focused") + "    " + (s.pausingFocused() ? "on" : "off");
-        rows[5]  = std::string("Pause on battery") + "    " + (s.pausingBattery() ? "on" : "off");
-        rows[6]  = std::string("Quality") + "    " + kQualityNames[s.lowEndMode ? 1 : s.quality];
-        rows[7]  = std::string("Target FPS") + "    " + std::to_string(s.effectiveFps());
-        rows[8]  = std::string("Low-end mode") + "    " + (s.lowEndMode ? "on" : "off");
-        { char b[32]; std::snprintf(b, sizeof(b), "%.2gx", s.speed); rows[9] = std::string("Playback speed") + "    " + b; }
-        rows[10] = std::string("Sound") + "    " + (s.sound ? "on" : "off");
-        rows[11] = std::string("Auto start (tray only)") + "    " + (s.autoStart ? "on" : "off");
+        std::vector<Row> rows;
+        auto headerRow = [&](const char* t){ rows.push_back({ true, t, "", -1 }); };
+        auto item = [&](const std::string& label, const std::string& val, int act){ rows.push_back({ false, label, val, act }); };
+        char speedBuf[32]; std::snprintf(speedBuf, sizeof(speedBuf), "%.2gx", s.speed);
+
+        // ---- PERFORMANCE ----
+        headerRow("PERFORMANCE");
+        item("Auto performance", s.autoPerformance ? "on" : "off", A_PERF);
+        item("Quality", kQualityNames[s.lowEndMode ? 1 : s.quality], A_QUALITY);
+        item("Target FPS", std::to_string(s.effectiveFps()), A_FPS);
+        item("Low-end mode", s.lowEndMode ? "on" : "off", A_LOWEND);
+
+        // ---- PLAYBACK ----
+        headerRow("PLAYBACK");
+        item("Playback speed", speedBuf, A_SPEED);
+        item("Sound", s.sound ? "on" : "off", A_SOUND);
+
+        // ---- AUTO-PAUSE ----
+        headerRow("AUTO-PAUSE");
+        item("Auto-pause mode", kAutoPause[s.autoPauseMode], A_PAUSEMODE);
+        item("Pause when fullscreen", s.pausingFullscreen() ? "on" : "off", A_PFS);
+        item("Pause when maximized", s.pausingMaximized() ? "on" : "off", A_PMAX);
+        item("Pause when app focused", s.pausingFocused() ? "on" : "off", A_PFOCUS);
+        item("Pause on battery", s.pausingBattery() ? "on" : "off", A_PBATT);
+
+        // ---- STARTUP ----
+        headerRow("STARTUP");
+        item("Auto start (tray only)", s.autoStart ? "on" : "off", A_AUTOSTART);
+
+        // count selectable
+        int total = 0; for (auto& r : rows) if (!r.header) ++total;
+        if (sel >= total) sel = total - 1; if (sel < 0) sel = 0;
 
         std::string f = header(m_updateNotice);
         f += color::accent; f += color::bold; f += "  Settings"; f += color::reset; f += "\n";
         { char info[160]; std::snprintf(info, sizeof(info), "  this PC: %s · %d cores · %d GB · %d MB VRAM",
                 tierName(s.detectedTier), s.detectedCores, s.detectedRamGB, s.detectedVramMB);
           f += color::faint; f += info; f += color::reset; f += "\n"; }
-        f += color::faint; f += "  wallpaper + performance · saved automatically"; f += color::reset; f += "\n\n";
-        for (int i = 0; i < N; ++i) {
-            if (i == sel) { f += color::accent; f += "  > "; f += color::bold; f += rows[i]; f += color::reset; }
-            else { f += color::faint; f += "    "; f += color::reset; f += color::gray; f += rows[i]; f += color::reset; }
-            f += "\n";
+        f += color::faint; f += "  grouped · wallpaper + performance · saved automatically"; f += color::reset; f += "\n";
+
+        int idx = -1;
+        for (auto& r : rows) {
+            if (r.header) { f += "\n"; f += color::accent; f += color::bold; f += "  "; f += r.text; f += color::reset; f += "\n"; continue; }
+            ++idx;
+            if (idx == sel) { f += color::accent; f += "  > "; f += color::bold; f += r.text; f += color::reset; }
+            else { f += color::faint; f += "    "; f += color::reset; f += color::gray; f += r.text; f += color::reset; }
+            // align values in a column
+            f += color::accentDim; f += "  "; f += r.value; f += color::reset; f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter toggle/change · esc back"; f += color::reset;
-        term_.present(f);
+        term_.clear(); term_.present(f);
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
-        if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;
-        else if (ev.key == Key::Down || c == 'j' || c == 's') sel = (sel + 1) % N;
+        if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + total) % total;
+        else if (ev.key == Key::Down || c == 'j' || c == 's') sel = (sel + 1) % total;
         else if (ev.key == Key::Escape) return;
         else if (ev.key == Key::Enter) {
-            switch (sel) {
-                case 0: s.autoPerformance = !s.autoPerformance; if (s.autoPerformance) autoPerformance(s); break;
-                case 1: { int m = (s.autoPauseMode + 1) % 4; applyAutoPauseMode(s, m); break; }
-                case 2: s.pauseFullscreen = !s.pauseFullscreen; break;
-                case 3: s.pauseMaximized = !s.pauseMaximized; break;
-                case 4: s.pauseFocused = !s.pauseFocused; break;
-                case 5: s.pauseBattery = !s.pauseBattery; break;
-                case 6: s.quality = (s.quality + 1) % 4; s.autoPerformance = false; break;
-                case 7: { int idx=0; for(int i=0;i<6;++i) if(kFpsOptions[i]==s.targetFps){idx=i;break;} s.targetFps=kFpsOptions[(idx+1)%6]; s.autoPerformance=false; break; }
-                case 8: s.lowEndMode = !s.lowEndMode; break;
-                case 9: { int idx=0; for(int i=0;i<7;++i) if(kSpeedOptions[i]==s.speed){idx=i;break;} s.speed=kSpeedOptions[(idx+1)%7]; break; }
-                case 10: s.sound = !s.sound; break;
-                case 11: { s.autoStart = !s.autoStart; // auto start: only shows in system tray
-                    autoStartSet(s.autoStart, exePath(), s.lastMedia.empty()?L"--startup":L"--startup \""+s.lastMedia+L"\""); break; }
+            // find selected action
+            int a = -1; int k = -1;
+            for (auto& r : rows) { if (r.header) continue; ++k; if (k == sel) { a = r.action; break; } }
+            switch (a) {
+                case A_PERF: s.autoPerformance = !s.autoPerformance; if (s.autoPerformance) autoPerformance(s); break;
+                case A_PAUSEMODE: { int m = (s.autoPauseMode + 1) % 4; applyAutoPauseMode(s, m); break; }
+                case A_PFS: s.pauseFullscreen = !s.pauseFullscreen; break;
+                case A_PMAX: s.pauseMaximized = !s.pauseMaximized; break;
+                case A_PFOCUS: s.pauseFocused = !s.pauseFocused; break;
+                case A_PBATT: s.pauseBattery = !s.pauseBattery; break;
+                case A_QUALITY: s.quality = (s.quality + 1) % 4; s.autoPerformance = false; break;
+                case A_FPS: { int idx=0; for(int i=0;i<6;++i) if(kFpsOptions[i]==s.targetFps){idx=i;break;} s.targetFps=kFpsOptions[(idx+1)%6]; s.autoPerformance=false; break; }
+                case A_LOWEND: s.lowEndMode = !s.lowEndMode; break;
+                case A_SPEED: { int idx=0; for(int i=0;i<7;++i) if(kSpeedOptions[i]==s.speed){idx=i;break;} s.speed=kSpeedOptions[(idx+1)%7]; break; }
+                case A_SOUND: s.sound = !s.sound; break;
+                case A_AUTOSTART: { s.autoStart = !s.autoStart; autoStartSet(s.autoStart, exePath(), s.lastMedia.empty()?L"--startup":L"--startup \""+s.lastMedia+L"\""); break; }
             }
             saveSettings(s);
-            if (!s.lastMedia.empty()) restartWallpaper(); // apply live
+            if (!s.lastMedia.empty()) restartWallpaper();
         }
     }
 }
@@ -275,7 +309,7 @@ void App::menu() {
             f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter · esc quit"; f += color::reset;
-        term_.present(f);
+        term_.clear(); term_.present(f); // full redraw; no overlap with previous page
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;
