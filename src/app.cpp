@@ -148,6 +148,7 @@ void App::checkUpdates(bool announce) {
     if (info.available) {
         f += color::warn; f += "  Update available: v" + info.latest + "\n"; f += color::reset;
         f += color::gray; f += "  you have v" + std::string(SEVEN_VERSION) + "\n\n"; f += color::reset;
+        if (!info.changelog.empty()) { f += color::gray; f += info.changelog + "\n\n"; f += color::reset; }
         f += color::faint; f += "  press enter to download & restart · esc cancel"; f += color::reset;
         term_.present(f);
         KeyEvent ev = term_.readKey();
