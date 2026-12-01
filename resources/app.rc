@@ -2,6 +2,7 @@
 1 ICON "app.ico"
 VS_VERSION_INFO VERSIONINFO
 <<<<<<< HEAD
+<<<<<<< HEAD
 FILEVERSION 1,4,0,0
 PRODUCTVERSION 1,4,0,0
 =======
@@ -13,6 +14,10 @@ FILEVERSION 1,2,0,0
 PRODUCTVERSION 1,2,0,0
 >>>>>>> origin/test
 >>>>>>> origin/test
+=======
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
+>>>>>>> origin/main
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN

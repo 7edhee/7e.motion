@@ -211,10 +211,18 @@ void App::settings() {
     const char* kAutoPause[] = { "Maximized + Fullscreen", "Fullscreen only", "App focused", "Never" };
 
     struct Row { bool header; std::string text; std::string value; int action; };
+<<<<<<< HEAD
     enum { A_PERF=0, A_PAUSEMODE, A_PFS, A_PMAX, A_PFOCUS, A_PBATT, A_QUALITY, A_FPS, A_LOWEND, A_SPEED, A_SOUND, A_AUTOSTART };
 
     // actions for selectable rows only; selection index maps to selectable[sel]
     struct Selectable { int rowIndex; int action; };
+=======
+    // action ids
+    enum {
+        A_PERF=0, A_PAUSEMODE, A_PFS, A_PMAX, A_PFOCUS, A_PBATT,
+        A_QUALITY, A_FPS, A_LOWEND, A_SPEED, A_SOUND, A_AUTOSTART
+    };
+>>>>>>> origin/main
 
     while (true) {
         Settings& s = m_settings;
@@ -222,6 +230,37 @@ void App::settings() {
         auto headerRow = [&](const char* t){ rows.push_back({ true, t, "", -1 }); };
         auto item = [&](const std::string& label, const std::string& val, int act){ rows.push_back({ false, label, val, act }); };
         char speedBuf[32]; std::snprintf(speedBuf, sizeof(speedBuf), "%.2gx", s.speed);
+<<<<<<< HEAD
+=======
+
+        // ---- PERFORMANCE ----
+        headerRow("PERFORMANCE");
+        item("Auto performance", s.autoPerformance ? "on" : "off", A_PERF);
+        item("Quality", kQualityNames[s.lowEndMode ? 1 : s.quality], A_QUALITY);
+        item("Target FPS", std::to_string(s.effectiveFps()), A_FPS);
+        item("Low-end mode", s.lowEndMode ? "on" : "off", A_LOWEND);
+
+        // ---- PLAYBACK ----
+        headerRow("PLAYBACK");
+        item("Playback speed", speedBuf, A_SPEED);
+        item("Sound", s.sound ? "on" : "off", A_SOUND);
+
+        // ---- AUTO-PAUSE ----
+        headerRow("AUTO-PAUSE");
+        item("Auto-pause mode", kAutoPause[s.autoPauseMode], A_PAUSEMODE);
+        item("Pause when fullscreen", s.pausingFullscreen() ? "on" : "off", A_PFS);
+        item("Pause when maximized", s.pausingMaximized() ? "on" : "off", A_PMAX);
+        item("Pause when app focused", s.pausingFocused() ? "on" : "off", A_PFOCUS);
+        item("Pause on battery", s.pausingBattery() ? "on" : "off", A_PBATT);
+
+        // ---- STARTUP ----
+        headerRow("STARTUP");
+        item("Auto start (tray only)", s.autoStart ? "on" : "off", A_AUTOSTART);
+
+        // count selectable
+        int total = 0; for (auto& r : rows) if (!r.header) ++total;
+        if (sel >= total) sel = total - 1; if (sel < 0) sel = 0;
+>>>>>>> origin/main
 
         headerRow("PERFORMANCE");
         item("Auto performance", s.autoPerformance ? "on" : "off", A_PERF);
@@ -258,6 +297,7 @@ void App::settings() {
         { char info[160]; std::snprintf(info, sizeof(info), "  this PC: %s · %d cores · %d GB · %d MB VRAM",
                 tierName(s.detectedTier), s.detectedCores, s.detectedRamGB, s.detectedVramMB);
           f += color::faint; f += info; f += color::reset; f += "\n"; }
+<<<<<<< HEAD
         f += color::faint; f += "  grouped · saved automatically"; f += color::reset; f += "\n\n";
 
         // ---- scrollable window ----
@@ -294,13 +334,34 @@ void App::settings() {
 
         f += "\n"; f += color::faint; f += "  up/down · enter · esc back"; f += color::reset;
         term_.present(f); // flicker-free synchronized render
+=======
+        f += color::faint; f += "  grouped · wallpaper + performance · saved automatically"; f += color::reset; f += "\n";
+
+        int idx = -1;
+        for (auto& r : rows) {
+            if (r.header) { f += "\n"; f += color::accent; f += color::bold; f += "  "; f += r.text; f += color::reset; f += "\n"; continue; }
+            ++idx;
+            if (idx == sel) { f += color::accent; f += "  > "; f += color::bold; f += r.text; f += color::reset; }
+            else { f += color::faint; f += "    "; f += color::reset; f += color::gray; f += r.text; f += color::reset; }
+            // align values in a column
+            f += color::accentDim; f += "  "; f += r.value; f += color::reset; f += "\n";
+        }
+        f += "\n"; f += color::faint; f += "  up/down · enter toggle/change · esc back"; f += color::reset;
+        term_.clear(); term_.present(f);
+>>>>>>> origin/main
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + total) % total;
         else if (ev.key == Key::Down || c == 'j' || c == 's') sel = (sel + 1) % total;
         else if (ev.key == Key::Escape) return;
         else if (ev.key == Key::Enter) {
+<<<<<<< HEAD
             int a = selRows[sel].action;
+=======
+            // find selected action
+            int a = -1; int k = -1;
+            for (auto& r : rows) { if (r.header) continue; ++k; if (k == sel) { a = r.action; break; } }
+>>>>>>> origin/main
             switch (a) {
                 case A_PERF: s.autoPerformance = !s.autoPerformance; if (s.autoPerformance) autoPerformance(s); break;
                 case A_PAUSEMODE: { int m = (s.autoPauseMode + 1) % 4; applyAutoPauseMode(s, m); break; }
@@ -316,8 +377,12 @@ void App::settings() {
                 case A_AUTOSTART: { s.autoStart = !s.autoStart; autoStartSet(s.autoStart, exePath(), s.lastMedia.empty()?L"--startup":L"--startup \""+s.lastMedia+L"\""); break; }
             }
             saveSettings(s);
+<<<<<<< HEAD
             // do NOT spawn/restart per keypress; changes persist + apply on next apply/launch. Apply live without respawning here.
             if (!s.lastMedia.empty()) { /* engine reads 7e.motion.cfg on reload; no per-key flicker */ }
+=======
+            if (!s.lastMedia.empty()) restartWallpaper();
+>>>>>>> origin/main
         }
     }
 }
@@ -342,7 +407,11 @@ void App::menu() {
             f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter · esc quit"; f += color::reset;
+<<<<<<< HEAD
         term_.present(f); // flicker-free; clears line+to-end; no overlap with previous page
+=======
+        term_.clear(); term_.present(f); // full redraw; no overlap with previous page
+>>>>>>> origin/main
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;
