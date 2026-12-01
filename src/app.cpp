@@ -275,7 +275,7 @@ void App::menu() {
             f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter · esc quit"; f += color::reset;
-        term_.present(f);
+        term_.clear(); term_.present(f); // full redraw; no overlap with previous page
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;
