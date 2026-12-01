@@ -91,9 +91,18 @@ void App::applyWallpaperFrom(std::wstring media) {
 }
 
 void App::restartWallpaper() {
+    if (lastMedia_.empty()) return;
+    // verify file still exists
+    if (GetFileAttributesW(lastMedia_.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    // stop any current engine, let it release, then relaunch detached hidden
     stopWallpaper();
+    Sleep(150);
+    std::wstring exe = exePath();
     std::wstring params = L"--render \"" + lastMedia_ + L"\"";
-    ShellExecuteW(nullptr, L"open", exePath().c_str(), params.c_str(), nullptr, SW_HIDE);
+    SHELLEXECUTEINFOW sei{}; sei.cbSize = sizeof(sei); sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"open"; sei.lpFile = exe.c_str(); sei.lpParameters = params.c_str();
+    sei.nShow = SW_HIDE;
+    if (ShellExecuteExW(&sei)) { if (sei.hProcess) CloseHandle(sei.hProcess); }
 }
 
 void App::stopWallpaper() {
