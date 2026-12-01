@@ -28,13 +28,15 @@ struct MF {
     std::wstring media;
     bool loop = true;
     int w = 0, h = 0;
+    int renderW = 0, renderH = 0;
+    double speed = 1.0;
 
     void releaseRtv() { if (rtv) { rtv->Release(); rtv = nullptr; } if (tex) { tex->Release(); tex = nullptr; } }
 
     void buildRtv() {
         releaseRtv();
         // our own render-target texture that Media Foundation draws into
-        D3D11_TEXTURE2D_DESC td{}; td.Width = (UINT)w; td.Height = (UINT)h; td.MipLevels = 1; td.ArraySize = 1;
+        D3D11_TEXTURE2D_DESC td{}; td.Width = (UINT)renderW; td.Height = (UINT)renderH; td.MipLevels = 1; td.ArraySize = 1;
         td.Format = DXGI_FORMAT_B8G8R8A8_UNORM; td.SampleDesc.Count = 1; td.Usage = D3D11_USAGE_DEFAULT;
         td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
         if (SUCCEEDED(dev->CreateTexture2D(&td, nullptr, &tex)) && tex) dev->CreateRenderTargetView(tex, nullptr, &rtv);
@@ -44,7 +46,7 @@ struct MF {
         if (!engine || !swap || !rtv || !tex) return;
         LONGLONG pts = 0;
         if (engine->OnVideoStreamTick(&pts) != S_OK) return;
-        RECT dst{0, 0, w, h};
+        RECT dst{0, 0, renderW, renderH};
         if (FAILED(engine->TransferVideoFrame(tex, nullptr, &dst, nullptr))) return;
         ID3D11RenderTargetView* views[1] = { rtv };
         ctx->OMSetRenderTargets(1, views, nullptr);
@@ -102,17 +104,18 @@ LRESULT CALLBACK paneProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) { return De
 
 std::wstring fileUrl(const std::wstring& path) { std::wstring p = path; for (auto& c : p) if (c == L'/') c = L'\\'; return p; }
 
-bool occluded() {
+bool occluded(bool pauseFull, bool pauseMax, bool pauseFocused) {
     HWND fw = GetForegroundWindow();
     if (!fw) return false;
     if (fw == GetShellWindow() || fw == FindWindowW(L"Progman", nullptr)) return false;
     wchar_t cls[64] = {0}; GetClassNameW(fw, cls, 63);
     if (std::wcscmp(cls, L"WorkerW") == 0 || std::wcscmp(cls, kClass) == 0) return false;
     if (!IsWindowVisible(fw)) return false;
-    if (IsZoomed(fw)) return true;
+    if (pauseFocused) return true; // any focused non-desktop window pauses
+    if (pauseMax && IsZoomed(fw)) return true;
     RECT r; if (!GetWindowRect(fw, &r)) return false;
     int vw = vscreenW(), vh = vscreenH();
-    return (r.right - r.left) >= vw - 2 && (r.bottom - r.top) >= vh - 2;
+    return pauseFull && (r.right - r.left) >= vw - 2 && (r.bottom - r.top) >= vh - 2;
 }
 
 class Notify : public IMFMediaEngineNotify {
@@ -130,7 +133,7 @@ public:
         switch (ev) {
             case MF_MEDIA_ENGINE_EVENT_CANPLAY:
             case MF_MEDIA_ENGINE_EVENT_LOADEDDATA:
-                mf_->engine->SetCurrentTime(0.0); mf_->engine->Play(); break;
+                mf_->engine->SetCurrentTime(0.0); mf_->engine->SetPlaybackRate(mf_->speed); mf_->engine->Play(); break;
             case MF_MEDIA_ENGINE_EVENT_ENDED:
                 if (mf_->loop) { mf_->engine->SetCurrentTime(0.0); mf_->engine->Play(); } break;
             default: break;
@@ -156,8 +159,8 @@ bool createD3D11(MF* mf) {
     if (!factory) return false;
 
     DXGI_SWAP_CHAIN_DESC1 sd{}; sd.Format = DXGI_FORMAT_B8G8R8A8_UNORM; sd.SampleDesc.Count = 1;
-    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; sd.BufferCount = 1; sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-    sd.Scaling = DXGI_SCALING_STRETCH; sd.Width = mf->w; sd.Height = mf->h;
+    sd.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT; sd.BufferCount = 1; sd.Scaling = DXGI_SCALING_STRETCH; sd.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    sd.Scaling = DXGI_SCALING_STRETCH; sd.Width = mf->renderW; sd.Height = mf->renderH;
     HRESULT hr2 = factory->CreateSwapChainForHwnd(mf->dev, mf->pane, &sd, nullptr, nullptr, &mf->swap);
     factory->Release();
     if (FAILED(hr2) || !mf->swap) return false;
@@ -192,6 +195,8 @@ bool Engine::start() {
 
     mf_ = new MF();
     mf_->pane = pane_; mf_->w = w; mf_->h = h; mf_->media = fileUrl(cfg_.media);
+    int rw = w * cfg_.renderScale / 1000; int rh = h * cfg_.renderScale / 1000; if (rw < 1) rw = 1; if (rh < 1) rh = 1;
+    mf_->renderW = rw; mf_->renderH = rh; mf_->speed = cfg_.speed;
     if (!createD3D11(mf_)) return false;
 
     UINT token = 0;
@@ -214,7 +219,7 @@ bool Engine::start() {
     if (attr) attr->Release(); factory->Release();
     if (FAILED(hr) || !mf_->engine) return false;
 
-    mf_->engine->SetMuted(cfg_.muted ? TRUE : FALSE);
+    mf_->engine->SetMuted(cfg_.muted ? TRUE : FALSE); mf_->engine->SetPlaybackRate(mf_->speed);
     mf_->engine->SetLoop(TRUE);
     BSTR src = SysAllocString(mf_->media.c_str());
     mf_->engine->SetSource(src); SysFreeString(src);
@@ -255,7 +260,12 @@ int runEngine(const WallpaperCfg& cfg) {
         MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) { if (stopEvent) CloseHandle(stopEvent); return 0; } TranslateMessage(&msg); DispatchMessageW(&msg); }
         if (stopEvent && WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) break;
 
-        if (cfg.pauseWhenCovered) { bool cov = occluded(); if (cov != wasPaused) { wasPaused = cov; eng.setPaused(cov); } }
+        bool cov = false;
+            bool pFull = cfg.pauseFullscreen; bool pMax = cfg.pauseMaximized; bool pFocus = cfg.pauseFocused;
+            if (cfg.lowEndMode) { /* keep */ }
+            cov = occluded(pFull, pMax, pFocus);
+            if (cfg.pauseBattery) { SYSTEM_POWER_STATUS sps{}; if (GetSystemPowerStatus(&sps) && sps.ACLineStatus == 0) cov = true; }
+            if (cov != wasPaused) { wasPaused = cov; eng.setPaused(cov); }
 
         // Render at a capped low frame rate; sleep the rest -> minimal CPU.
         DWORD now = GetTickCount();

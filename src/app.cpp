@@ -2,6 +2,7 @@
 #include "engine.h"
 
 #include <windows.h>
+#include <commdlg.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -96,7 +97,7 @@ std::wstring startDir() {
 
 } // namespace
 
-App::App() { term_.title(L"7e.motion"); }
+App::App() { term_.title(L"7e.motion"); m_settings = loadSettings(); lastMedia_ = m_settings.lastMedia; }
 
 std::wstring App::pickFile(const std::wstring& prompt) {
     std::wstring dir = startDir();
@@ -140,16 +141,69 @@ std::wstring App::pickFile(const std::wstring& prompt) {
     }
 }
 
+std::wstring pickNativeFile();
+
 void App::applyWallpaper() {
-    std::wstring media = pickFile(L"Choose a video/image file");
+    // choose how to add wallpaper
+    std::wstring media;
+    {
+        // method menu
+        int sel = 0; const char* opts[] = { "Upload from file manager", "Browse files in terminal" }; const int n = 2;
+        while (true) {
+            std::string f = header();
+            f += color::accent; f += color::bold; f += "  Add wallpaper"; f += color::reset; f += "\n\n";
+            for (int i = 0; i < n; ++i) {
+                if (i == sel) { f += color::accent; f += "  > "; f += color::bold; f += opts[i]; f += color::reset; }
+                else { f += color::faint; f += "    "; f += color::reset; f += color::gray; f += opts[i]; f += color::reset; }
+                f += "\n";
+            }
+            f += "\n"; f += color::faint; f += "  up/down · enter · esc"; f += color::reset;
+            term_.present(f);
+            KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
+            if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + n) % n;
+            else if (ev.key == Key::Down || c == 'j' || c == 's') sel = (sel + 1) % n;
+            else if (ev.key == Key::Escape) return;
+            else if (ev.key == Key::Enter) {
+                if (sel == 0) media = pickNativeFile();   // native file manager; nothing listed in terminal
+                else media = pickFile(L"Choose a video/image file"); // terminal file browser
+                break;
+            }
+        }
+    }
+    applyWallpaperFrom(media);
+}
+
+// native Windows file picker; no file listing shown in the terminal
+std::wstring pickNativeFile() {
+    wchar_t buf[MAX_PATH] = {0};
+    OPENFILENAMEW ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = GetConsoleWindow();
+    ofn.lpstrFilter =
+        L"Media files\0*.mp4;*.mkv;*.mov;*.webm;*.avi;*.m4v;*.wmv;*.gif;*.png;*.jpg;*.jpeg;*.bmp\0All files\0*.*\0";
+    ofn.lpstrFile = buf;
+    ofn.nMaxFile = MAX_PATH;
+    ofn.lpstrTitle = L"Choose a wallpaper";
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_EXPLORER | OFN_NOCHANGEDIR;
+    return GetOpenFileNameW(&ofn) ? std::wstring(buf) : std::wstring();
+}
+
+void App::applyWallpaperFrom(std::wstring media) {
     if (media.empty()) return;
     if (GetFileAttributesW(media.c_str()) == INVALID_FILE_ATTRIBUTES) return;
     lastMedia_ = media;
-    wchar_t exe[MAX_PATH] = {0}; GetModuleFileNameW(nullptr, exe, MAX_PATH);
-    std::wstring params = L"--render \"" + media + L"\"";
-    ShellExecuteW(nullptr, L"open", exe, params.c_str(), nullptr, SW_HIDE);
+    m_settings.lastMedia = media;
+    saveSettings(m_settings); // engine reads 7e.motion.cfg
+    restartWallpaper();
 }
 
+void App::restartWallpaper() {
+    // stop existing then start
+    stopWallpaper();
+    wchar_t exe[MAX_PATH] = {0}; GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring params = L"--render \"" + lastMedia_ + L"\"";
+    ShellExecuteW(nullptr, L"open", exe, params.c_str(), nullptr, SW_HIDE);
+}
 void App::stopWallpaper() {
     if (HANDLE ev = OpenEventW(EVENT_MODIFY_STATE, FALSE, L"Local\\7eMotionStop")) { SetEvent(ev); CloseHandle(ev); }
 }
@@ -165,10 +219,71 @@ void App::about() {
     term_.present(f); term_.readKey();
 }
 
+void App::settings() {
+    int sel = 0; const int N = 11;
+    const char* kAutoPause[] = { "Maximized + Fullscreen", "Fullscreen only", "App focused", "Never" };
+    while (true) {
+        Settings& s = m_settings;
+        std::string rows[N];
+        rows[0]  = std::string("Auto-pause mode") + "    " + kAutoPause[s.autoPauseMode];
+        rows[1]  = std::string("Pause when fullscreen") + "    " + (s.pausingFullscreen() ? "on" : "off");
+        rows[2]  = std::string("Pause when maximized") + "    " + (s.pausingMaximized() ? "on" : "off");
+        rows[3]  = std::string("Pause when app focused") + "    " + (s.pausingFocused() ? "on" : "off");
+        rows[4]  = std::string("Pause on battery") + "    " + (s.pausingBattery() ? "on" : "off");
+        rows[5]  = std::string("Quality") + "    " + kQualityNames[s.lowEndMode ? 1 : s.quality];
+        rows[6]  = std::string("Target FPS") + "    " + std::to_string(s.effectiveFps());
+        rows[7]  = std::string("Low-end mode") + "    " + (s.lowEndMode ? "on" : "off");
+        { char b[32]; std::snprintf(b, sizeof(b), "%.2gx", s.speed); rows[8] = std::string("Playback speed") + "    " + b; }
+        rows[9]  = std::string("Sound") + "    " + (s.sound ? "on" : "off");
+        rows[10] = std::string("Auto start") + "    " + (s.autoStart ? "on" : "off");
+
+        std::string f = header();
+        f += color::accent; f += color::bold; f += "  Settings"; f += color::reset; f += "\n";
+        f += color::faint; f += "  wallpaper + performance · saved automatically"; f += color::reset; f += "\n\n";
+        for (int i = 0; i < N; ++i) {
+            if (i == sel) { f += color::accent; f += "  > "; f += color::bold; f += rows[i]; f += color::reset; }
+            else { f += color::faint; f += "    "; f += color::reset; f += color::gray; f += rows[i]; f += color::reset; }
+            f += "\n";
+        }
+        f += "\n"; f += color::faint; f += "  up/down · enter toggle/change · esc back"; f += color::reset;
+        term_.present(f);
+
+        KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
+        if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;
+        else if (ev.key == Key::Down || c == 'j' || c == 's') sel = (sel + 1) % N;
+        else if (ev.key == Key::Escape) return;
+        else if (ev.key == Key::Enter) {
+            switch (sel) {
+                case 0: { int m = (s.autoPauseMode + 1) % 4; applyAutoPauseMode(s, m); break; }
+                case 1: s.pauseFullscreen = !s.pauseFullscreen; break;
+                case 2: s.pauseMaximized = !s.pauseMaximized; break;
+                case 3: s.pauseFocused = !s.pauseFocused; break;
+                case 4: s.pauseBattery = !s.pauseBattery; break;
+                case 5: s.quality = (s.quality + 1) % 4; break; // Auto/Low/Medium/High
+                case 6: { // cycle 24/30/45/60/90/120
+                    int idx = 0; for (int i = 0; i < 6; ++i) if (kFpsOptions[i] == s.targetFps) { idx = i; break; }
+                    s.targetFps = kFpsOptions[(idx + 1) % 6]; break; }
+                case 7: s.lowEndMode = !s.lowEndMode; break;
+                case 8: { // cycle playback speed
+                    int idx = 0; for (int i = 0; i < 7; ++i) if (kSpeedOptions[i] == s.speed) { idx = i; break; }
+                    s.speed = kSpeedOptions[(idx + 1) % 7]; break; }
+                case 9: s.sound = !s.sound; break;
+                case 10: { s.autoStart = !s.autoStart;
+                    wchar_t exe[MAX_PATH] = {0}; GetModuleFileNameW(nullptr, exe, MAX_PATH);
+                    autoStartSet(s.autoStart, exe, s.lastMedia.empty() ? L"--startup" : L"--startup \"" + s.lastMedia + L"\""); break; }
+            }
+            // keep individual toggles consistent with auto-pause mode
+            if (sel == 0) { /* presets applied */ }
+            saveSettings(s);
+            // apply live to a running wallpaper
+            if (!s.lastMedia.empty()) { /* restart applies on next launch */ }
+        }
+    }
+}
 void App::menu() {
     int sel = 0;
-    const char* items[] = { "Apply wallpaper", "Stop wallpaper", "About", "Quit" };
-    const int n = 4;
+    const char* items[] = { "Apply wallpaper", "Settings", "Stop wallpaper", "About", "Quit" };
+    const int n = 5;
     while (true) {
         std::string f = header();
         for (int i = 0; i < n; ++i) {
@@ -182,7 +297,7 @@ void App::menu() {
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'w' || c == 'k') sel = (sel - 1 + n) % n;
         else if (ev.key == Key::Down || c == 's' || c == 'j') sel = (sel + 1) % n;
-        else if (ev.key == Key::Enter) { if (sel == 0) applyWallpaper(); else if (sel == 1) stopWallpaper(); else if (sel == 2) about(); else return; }
+        else if (ev.key == Key::Enter) { if (sel == 0) applyWallpaper(); else if (sel == 1) settings(); else if (sel == 2) stopWallpaper(); else if (sel == 3) about(); else return; }
         else if (ev.key == Key::Escape) return;
     }
 }

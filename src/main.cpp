@@ -1,6 +1,7 @@
 // 7e.motion - entry. Terminal UI + detached headless engine. No GUI, no webview.
 #include "app.h"
 #include "engine.h"
+#include "settings.h"
 
 #include <windows.h>
 #include <shellapi.h>
@@ -32,11 +33,21 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int) {
 
     if (isEngine) {
         // detached headless engine
+        sevene::Settings st = sevene::loadSettings();
+        if (media.empty()) media = st.lastMedia; // e.g. --startup with no explicit file
         sevene::WallpaperCfg cfg;
         cfg.media = media;
-        cfg.muted = true;
+        cfg.muted = !st.sound;                 // sound on/off
         cfg.pauseWhenCovered = true;
-        cfg.targetFps = 24;
+        cfg.targetFps = st.effectiveFps();     // 24/30/45/60/90/120 + low-end
+        cfg.quality = st.quality;              // Auto/Low/Medium/High
+        cfg.renderScale = st.lowEndMode ? 500 : st.renderScalePermille(); // Quality
+        cfg.speed = st.speed;                  // playback speed
+        cfg.pauseFullscreen = st.pausingFullscreen();
+        cfg.pauseMaximized  = st.pausingMaximized();
+        cfg.pauseFocused    = st.pausingFocused();
+        cfg.pauseBattery    = st.pausingBattery(); // pause on battery
+        cfg.lowEndMode      = st.lowEndMode;   // low-end mode
         return sevene::runEngine(cfg);
     }
 

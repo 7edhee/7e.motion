@@ -25,6 +25,7 @@ add_executable(7e.motion WIN32
     src/term.cpp
     src/app.cpp
     src/engine.cpp
+    src/settings.cpp
     resources/app.rc)
 
 target_include_directories(7e.motion PRIVATE src resources)
@@ -42,4 +43,4 @@ if(MSVC)
 endif()
 
 # Only what we actually use. No WinHTTP, no networking, no extra libs.
-target_link_libraries(7e.motion PRIVATE ole32 mf mfplat mfuuid shlwapi shell32 user32 gdi32 dxgi d3d11)
+target_link_libraries(7e.motion PRIVATE ole32 mf mfplat mfuuid shlwapi shell32 user32 gdi32 dxgi d3d11 comdlg32 advapi32)
