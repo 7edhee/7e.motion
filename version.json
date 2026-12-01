@@ -1,6 +1,6 @@
 ﻿{
-  "version": "1.3.0",
+  "version": "1.4.0",
   "name": "7e.motion",
-  "download_url": "https://github.com/7edhee/7e.motion/releases/download/1.3.0/7e.motion_portable.exe",
-  "notes": "1.3.0: fix settings-menu glitch/duplicate text; per-line clearing; synchronized rendering."
+  "download_url": "https://github.com/7edhee/7e.motion/releases/download/1.4.0/7e.motion_portable.exe",
+  "notes": "1.4.0: scrollable settings + flicker-free; no per-key respawn."
 }
