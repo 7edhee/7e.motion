@@ -41,9 +41,9 @@ int Term::rows() const {
 }
 
 void Term::present(const std::string& frame) {
-    // home, content, clear-to-end. single write.
+    // home, content, clear-to-end + clear line. single write. no stale remnants.
     buf_.clear();
-    buf_.append("\x1b[?25l\x1b[H").append(frame).append("\x1b[0J");
+    buf_.append("\x1b[?25l\x1b[H\x1b[K").append(frame).append("\x1b[0J\x1b[K");
     DWORD w = 0; WriteFile((HANDLE)out_, buf_.data(), (DWORD)buf_.size(), &w, nullptr);
 }
 
