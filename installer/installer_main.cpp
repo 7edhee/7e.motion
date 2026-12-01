@@ -154,11 +154,7 @@ int main(int argc,char* argv[]){
     if(addToPath)addToUserPath(dir);
 
     HKEY key; if(RegCreateKeyExW(HKEY_CURRENT_USER,L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\7e.motion",0,nullptr,0,KEY_WRITE,nullptr,&key,nullptr)==ERROR_SUCCESS){
-<<<<<<< HEAD
-        const wchar_t* dn=L"7e.motion"; const wchar_t* pub=L"7edhee"; std::wstring un=L"\""+destUninst+L"\" --uninstall"; std::wstring icon=destExe+L",0"; std::wstring ver=L"1.3.0";
-=======
-        const wchar_t* dn=L"7e.motion"; const wchar_t* pub=L"7edhee"; std::wstring un=L"\""+destUninst+L"\" --uninstall"; std::wstring icon=destExe+L",0"; std::wstring ver=L"1.2.0";
->>>>>>> origin/test
+        const wchar_t* dn=L"7e.motion"; const wchar_t* pub=L"7edhee"; std::wstring un=L"\""+destUninst+L"\" --uninstall"; std::wstring icon=destExe+L",0"; std::wstring ver=L"1.4.0";
         RegSetValueExW(key,L"DisplayName",0,REG_SZ,(const BYTE*)dn,(DWORD)((wcslen(dn)+1)*sizeof(wchar_t)));
         RegSetValueExW(key,L"DisplayVersion",0,REG_SZ,(const BYTE*)ver.c_str(),(DWORD)((ver.size()+1)*sizeof(wchar_t)));
         RegSetValueExW(key,L"Publisher",0,REG_SZ,(const BYTE*)pub,(DWORD)((wcslen(pub)+1)*sizeof(wchar_t)));
