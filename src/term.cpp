@@ -41,9 +41,24 @@ int Term::rows() const {
 }
 
 void Term::present(const std::string& frame) {
-    // home, content, clear-to-end + clear line. single write. no stale remnants.
+    // flicker-free single frame: synchronized update + home + clear-line + clear-to-end.
+    // No full-screen clear (that causes flicker); per-line clearing removes stale remnants.
+    // inject per-line clear-to-end-of-line so shorter lines never leave remnants (no duplicate/messy text)
+    std::string cleaned; cleaned.reserve(frame.size() + 64);
+    for (size_t i = 0; i < frame.size();) {
+        size_t nl = frame.find('\n', i);
+        if (nl == std::string::npos) { cleaned.append(frame, i, std::string::npos); break; }
+        size_t len = nl - i;
+        if (len > 0 && frame[i + len - 1] == '\r') --len; // trim trailing CR
+        cleaned.append(frame, i, len).append("\x1b[K").append(1, '\n');
+        i = nl + 1;
+    }
     buf_.clear();
-    buf_.append("\x1b[?25l\x1b[H\x1b[K").append(frame).append("\x1b[0J\x1b[K");
+    buf_.append("\x1b[?2026h")            // begin synchronized update (atomic, no tearing/flicker)
+        .append("\x1b[?25l\x1b[H")        // hide cursor + home
+        .append(cleaned)
+        .append("\x1b[0J\x1b[K")          // clear to end of screen + line
+        .append("\x1b[?2026l");           // end synchronized update -> single repaint
     DWORD w = 0; WriteFile((HANDLE)out_, buf_.data(), (DWORD)buf_.size(), &w, nullptr);
 }
 

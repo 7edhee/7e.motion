@@ -9,6 +9,7 @@ struct UpdateInfo {
     std::string latest;     // version, no 'v'
     std::string downloadUrl;// direct asset
     std::string htmlUrl;    // release page
+    std::string changelog;  // release notes / description
 };
 
 bool isVersionNewer(const std::string& current, const std::string& latest);

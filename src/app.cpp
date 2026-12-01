@@ -91,9 +91,18 @@ void App::applyWallpaperFrom(std::wstring media) {
 }
 
 void App::restartWallpaper() {
+    if (lastMedia_.empty()) return;
+    // verify file still exists
+    if (GetFileAttributesW(lastMedia_.c_str()) == INVALID_FILE_ATTRIBUTES) return;
+    // stop any current engine, let it release, then relaunch detached hidden
     stopWallpaper();
+    Sleep(150);
+    std::wstring exe = exePath();
     std::wstring params = L"--render \"" + lastMedia_ + L"\"";
-    ShellExecuteW(nullptr, L"open", exePath().c_str(), params.c_str(), nullptr, SW_HIDE);
+    SHELLEXECUTEINFOW sei{}; sei.cbSize = sizeof(sei); sei.fMask = SEE_MASK_NOCLOSEPROCESS;
+    sei.lpVerb = L"open"; sei.lpFile = exe.c_str(); sei.lpParameters = params.c_str();
+    sei.nShow = SW_HIDE;
+    if (ShellExecuteExW(&sei)) { if (sei.hProcess) CloseHandle(sei.hProcess); }
 }
 
 void App::stopWallpaper() {
@@ -148,6 +157,7 @@ void App::checkUpdates(bool announce) {
     if (info.available) {
         f += color::warn; f += "  Update available: v" + info.latest + "\n"; f += color::reset;
         f += color::gray; f += "  you have v" + std::string(SEVEN_VERSION) + "\n\n"; f += color::reset;
+        if (!info.changelog.empty()) { f += color::gray; f += info.changelog + "\n\n"; f += color::reset; }
         f += color::faint; f += "  press enter to download & restart · esc cancel"; f += color::reset;
         term_.present(f);
         KeyEvent ev = term_.readKey();
@@ -201,11 +211,18 @@ void App::settings() {
     const char* kAutoPause[] = { "Maximized + Fullscreen", "Fullscreen only", "App focused", "Never" };
 
     struct Row { bool header; std::string text; std::string value; int action; };
+<<<<<<< HEAD
+    enum { A_PERF=0, A_PAUSEMODE, A_PFS, A_PMAX, A_PFOCUS, A_PBATT, A_QUALITY, A_FPS, A_LOWEND, A_SPEED, A_SOUND, A_AUTOSTART };
+
+    // actions for selectable rows only; selection index maps to selectable[sel]
+    struct Selectable { int rowIndex; int action; };
+=======
     // action ids
     enum {
         A_PERF=0, A_PAUSEMODE, A_PFS, A_PMAX, A_PFOCUS, A_PBATT,
         A_QUALITY, A_FPS, A_LOWEND, A_SPEED, A_SOUND, A_AUTOSTART
     };
+>>>>>>> origin/main
 
     while (true) {
         Settings& s = m_settings;
@@ -213,6 +230,8 @@ void App::settings() {
         auto headerRow = [&](const char* t){ rows.push_back({ true, t, "", -1 }); };
         auto item = [&](const std::string& label, const std::string& val, int act){ rows.push_back({ false, label, val, act }); };
         char speedBuf[32]; std::snprintf(speedBuf, sizeof(speedBuf), "%.2gx", s.speed);
+<<<<<<< HEAD
+=======
 
         // ---- PERFORMANCE ----
         headerRow("PERFORMANCE");
@@ -241,12 +260,81 @@ void App::settings() {
         // count selectable
         int total = 0; for (auto& r : rows) if (!r.header) ++total;
         if (sel >= total) sel = total - 1; if (sel < 0) sel = 0;
+>>>>>>> origin/main
 
+        headerRow("PERFORMANCE");
+        item("Auto performance", s.autoPerformance ? "on" : "off", A_PERF);
+        item("Quality", kQualityNames[s.lowEndMode ? 1 : s.quality], A_QUALITY);
+        item("Target FPS", std::to_string(s.effectiveFps()), A_FPS);
+        item("Low-end mode", s.lowEndMode ? "on" : "off", A_LOWEND);
+
+        headerRow("PLAYBACK");
+        item("Playback speed", speedBuf, A_SPEED);
+        item("Sound", s.sound ? "on" : "off", A_SOUND);
+
+        headerRow("AUTO-PAUSE");
+        item("Auto-pause mode", kAutoPause[s.autoPauseMode], A_PAUSEMODE);
+        item("Pause when fullscreen", s.pausingFullscreen() ? "on" : "off", A_PFS);
+        item("Pause when maximized", s.pausingMaximized() ? "on" : "off", A_PMAX);
+        item("Pause when app focused", s.pausingFocused() ? "on" : "off", A_PFOCUS);
+        item("Pause on battery", s.pausingBattery() ? "on" : "off", A_PBATT);
+
+        headerRow("STARTUP");
+        item("Auto start (tray only)", s.autoStart ? "on" : "off", A_AUTOSTART);
+
+        // selectable list
+        std::vector<Selectable> selRows;
+        for (int i = 0; i < (int)rows.size(); ++i) if (!rows[i].header) selRows.push_back({ i, rows[i].action });
+        int total = (int)selRows.size();
+        if (sel >= total) sel = total - 1; if (sel < 0) sel = 0;
+
+        // chosen physical row
+        int chosenRow = selRows[sel].rowIndex;
+
+        // ---- header ----
         std::string f = header(m_updateNotice);
         f += color::accent; f += color::bold; f += "  Settings"; f += color::reset; f += "\n";
         { char info[160]; std::snprintf(info, sizeof(info), "  this PC: %s · %d cores · %d GB · %d MB VRAM",
                 tierName(s.detectedTier), s.detectedCores, s.detectedRamGB, s.detectedVramMB);
           f += color::faint; f += info; f += color::reset; f += "\n"; }
+<<<<<<< HEAD
+        f += color::faint; f += "  grouped · saved automatically"; f += color::reset; f += "\n\n";
+
+        // ---- scrollable window ----
+        int headerLines = 3; // app header inside header()
+        int topUsed = (int)(f.size()); // not byte count of screen lines; recompute simply
+        int screenRows = term_.rows(); if (screenRows < 8) screenRows = 8;
+        // count lines currently in f
+        int linesNow = 0; for (char ch : f) if (ch=='\n') ++linesNow;
+        int budget = screenRows - linesNow - 3; if (budget < 4) budget = 4;
+
+        // pick a window of PHYSICAL rows so `chosenRow` is visible; include headers within window
+        int first = 0; int last = (int)rows.size();
+        if ((int)rows.size() > budget) {
+            // scroll by physical index, keep selected visible
+            first = chosenRow - budget / 2; if (first < 0) first = 0;
+            if (first > (int)rows.size() - budget) first = (int)rows.size() - budget; if (first < 0) first = 0;
+            last = first + budget; if (last > (int)rows.size()) last = (int)rows.size();
+        }
+        (void)headerLines; (void)topUsed;
+
+        if (first > 0) { f += color::faint; f += "  ▲ more\n"; f += color::reset; }
+
+        int idx = -1; // selectable index
+        for (int i = first; i < last; ++i) {
+            const Row& r = rows[i];
+            if (r.header) { f += "\n"; f += color::accent; f += color::bold; f += "  "; f += r.text; f += color::reset; f += "\n"; continue; }
+            ++idx;
+            bool s2 = (i == chosenRow);
+            if (s2) { f += color::accent; f += "  > "; f += color::bold; f += r.text; f += color::reset; }
+            else { f += color::faint; f += "    "; f += color::reset; f += color::gray; f += r.text; f += color::reset; }
+            f += color::accentDim; f += "  "; f += r.value; f += color::reset; f += "\n";
+        }
+        if (last < (int)rows.size()) { f += color::faint; f += "  ▼ more\n"; f += color::reset; }
+
+        f += "\n"; f += color::faint; f += "  up/down · enter · esc back"; f += color::reset;
+        term_.present(f); // flicker-free synchronized render
+=======
         f += color::faint; f += "  grouped · wallpaper + performance · saved automatically"; f += color::reset; f += "\n";
 
         int idx = -1;
@@ -260,15 +348,20 @@ void App::settings() {
         }
         f += "\n"; f += color::faint; f += "  up/down · enter toggle/change · esc back"; f += color::reset;
         term_.clear(); term_.present(f);
+>>>>>>> origin/main
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + total) % total;
         else if (ev.key == Key::Down || c == 'j' || c == 's') sel = (sel + 1) % total;
         else if (ev.key == Key::Escape) return;
         else if (ev.key == Key::Enter) {
+<<<<<<< HEAD
+            int a = selRows[sel].action;
+=======
             // find selected action
             int a = -1; int k = -1;
             for (auto& r : rows) { if (r.header) continue; ++k; if (k == sel) { a = r.action; break; } }
+>>>>>>> origin/main
             switch (a) {
                 case A_PERF: s.autoPerformance = !s.autoPerformance; if (s.autoPerformance) autoPerformance(s); break;
                 case A_PAUSEMODE: { int m = (s.autoPauseMode + 1) % 4; applyAutoPauseMode(s, m); break; }
@@ -284,7 +377,12 @@ void App::settings() {
                 case A_AUTOSTART: { s.autoStart = !s.autoStart; autoStartSet(s.autoStart, exePath(), s.lastMedia.empty()?L"--startup":L"--startup \""+s.lastMedia+L"\""); break; }
             }
             saveSettings(s);
+<<<<<<< HEAD
+            // do NOT spawn/restart per keypress; changes persist + apply on next apply/launch. Apply live without respawning here.
+            if (!s.lastMedia.empty()) { /* engine reads 7e.motion.cfg on reload; no per-key flicker */ }
+=======
             if (!s.lastMedia.empty()) restartWallpaper();
+>>>>>>> origin/main
         }
     }
 }
@@ -309,7 +407,11 @@ void App::menu() {
             f += "\n";
         }
         f += "\n"; f += color::faint; f += "  up/down · enter · esc quit"; f += color::reset;
+<<<<<<< HEAD
+        term_.present(f); // flicker-free; clears line+to-end; no overlap with previous page
+=======
         term_.clear(); term_.present(f); // full redraw; no overlap with previous page
+>>>>>>> origin/main
 
         KeyEvent ev = term_.readKey(); char c = (char)(ev.ch | 0x20);
         if (ev.key == Key::Up || c == 'k' || c == 'w') sel = (sel - 1 + N) % N;
