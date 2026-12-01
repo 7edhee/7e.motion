@@ -14,8 +14,7 @@ private:
     void applyWallpaper();
     void stopWallpaper();
     void about();
-    std::wstring askPath(const std::string& prompt);
-    std::string readLine(const std::string& initial = "");
+    std::wstring pickFile(const std::wstring& prompt);
 
     Term term_;
     std::wstring lastMedia_;

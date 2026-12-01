@@ -13,6 +13,14 @@ Term::Term() {
     savedCp_ = GetConsoleOutputCP();
     SetConsoleMode((HANDLE)out_, savedOut_ | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
     SetConsoleOutputCP(CP_UTF8);
+    // a bit bigger text for clear reading
+    CONSOLE_FONT_INFOEX cf{};
+    cf.cbSize = sizeof(cf);
+    cf.dwFontSize.X = 0;
+    cf.dwFontSize.Y = 20;
+    cf.FontWeight = FW_NORMAL;
+    wcscpy_s(cf.FaceName, L"Consolas");
+    SetCurrentConsoleFontEx((HANDLE)out_, FALSE, &cf);
     buf_.reserve(8192);
     const char* init = "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[3J\x1b[H";
     DWORD w = 0; WriteFile((HANDLE)out_, init, (DWORD)std::char_traits<char>::length(init), &w, nullptr);
