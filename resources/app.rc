@@ -1,8 +1,18 @@
 #include <windows.h>
 1 ICON "app.ico"
 VS_VERSION_INFO VERSIONINFO
+<<<<<<< HEAD
 FILEVERSION 1,4,0,0
 PRODUCTVERSION 1,4,0,0
+=======
+<<<<<<< HEAD
+FILEVERSION 1,3,0,0
+PRODUCTVERSION 1,3,0,0
+=======
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
+>>>>>>> origin/test
+>>>>>>> origin/test
 BEGIN
   BLOCK "StringFileInfo"
   BEGIN
