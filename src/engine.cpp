@@ -1,4 +1,5 @@
 #include "engine.h"
+#include "tray.h"
 
 #include <windows.h>
 #include <mfapi.h>
@@ -252,12 +253,18 @@ int runEngine(const WallpaperCfg& cfg) {
     if (!eng.start()) return 1;
 
     HANDLE stopEvent = CreateEventW(nullptr, TRUE, FALSE, L"Local\\7eMotionStop");
+    // system tray icon (no GUI window for the app)
+    HINSTANCE tinst = GetModuleHandleW(nullptr);
+    HICON hIcon = (HICON)LoadImageW(tinst, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
+    if (!hIcon) hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    HWND tray = trayCreate(tinst, hIcon);
+    SetProcessWorkingSetSize(GetCurrentProcess(), (SIZE_T)-1, (SIZE_T)-1);
     bool wasPaused = false; DWORD lastTrim = GetTickCount();
     const int fps = cfg.targetFps > 0 ? cfg.targetFps : 24;
     const DWORD frameMs = fps > 60 ? 8 : (1000u / (DWORD)fps);
 
     while (eng.running()) {
-        MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) { if (stopEvent) CloseHandle(stopEvent); return 0; } TranslateMessage(&msg); DispatchMessageW(&msg); }
+        MSG msg; while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) { if (msg.message == WM_QUIT) { if (tray) trayRemove(tray); if (stopEvent) CloseHandle(stopEvent); return 0; } TranslateMessage(&msg); DispatchMessageW(&msg); }
         if (stopEvent && WaitForSingleObject(stopEvent, 0) == WAIT_OBJECT_0) break;
 
         bool cov = false;
@@ -274,7 +281,7 @@ int runEngine(const WallpaperCfg& cfg) {
         Sleep(frameMs);
         if (now - lastTrim > 30000) { lastTrim = now; trimMemory(); }
     }
-    if (stopEvent) CloseHandle(stopEvent);
+    if (tray) trayRemove(tray); if (stopEvent) CloseHandle(stopEvent);
     return 0;
 }
 

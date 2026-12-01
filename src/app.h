@@ -12,17 +12,22 @@ public:
     int run();
 private:
     void menu();
-    void applyWallpaper();
-    void stopWallpaper();
-    void about();
-    void settings();
+    void applyWallpaper();         // native file manager, video only
     void applyWallpaperFrom(std::wstring media);
     void restartWallpaper();
-    std::wstring pickFile(const std::wstring& prompt);
+    void stopWallpaper();
+    void myWallpapers();           // previous uploaded wallpapers
+    void settings();
+    void checkUpdates(bool announce);
+    void about();
+    void license();
 
     Term term_;
     std::wstring lastMedia_;
     Settings m_settings;
+    std::string m_updateNotice;    // set when a newer version is available
+    std::string m_latestVersion;
+    std::string m_updateUrl;
 };
 
 }

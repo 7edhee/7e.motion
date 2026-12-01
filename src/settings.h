@@ -18,6 +18,8 @@ struct Settings {
     bool   pauseFocused    = false;
     bool   pauseBattery    = false;
     bool   lowEndMode      = false; // low-end: force Low quality + 24fps + muted
+    bool   autoPerformance = true; // automatically configure quality/fps from hardware
+    int    detectedCores = 0; int detectedRamGB = 0; int detectedVramMB = 0; int detectedTier = 0;
     // startup
     bool   autoStart       = false; // HKCU Run
     // persisted state

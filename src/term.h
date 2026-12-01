@@ -14,6 +14,7 @@ namespace color {
     // 7e.motion palette (256-color; cheap for the console)
     inline constexpr const char* accent = "\x1b[38;5;141m";  // violet
     inline constexpr const char* accent2 = "\x1b[38;5;81m";  // cyan
+    inline constexpr const char* accentDim = "\x1b[38;5;97m";
     inline constexpr const char* ok     = "\x1b[38;5;114m";
     inline constexpr const char* warn   = "\x1b[38;5;221m";
     inline constexpr const char* err    = "\x1b[38;5;203m";
