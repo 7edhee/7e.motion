@@ -102,7 +102,7 @@ UpdateInfo checkUpdate(const std::string& repo, const std::string& current, std:
     info.latest = ver;
     info.downloadUrl = extractJsonField(json, "download_url");
     if (info.downloadUrl.empty())
-        info.downloadUrl = "https://github.com/" + r + "/releases/download/" + ver + "/7e.motion.exe";
+        info.downloadUrl = "https://github.com/" + r + "/releases/download/" + ver + "/7e.motion_portable.exe";
 
     
     info.changelog = extractJsonField(json, "notes");

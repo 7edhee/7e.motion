@@ -48,3 +48,23 @@ endif()
 
 # Only what we actually use. No WinHTTP, no networking, no extra libs.
 target_link_libraries(7e.motion PRIVATE ole32 mf mfplat mfuuid shlwapi shell32 user32 gdi32 dxgi d3d11 comdlg32 advapi32 winhttp)
+
+
+# Terminal interactive installer
+add_executable(7e.motion-Installer
+    installer/installer_main.cpp
+    installer/installer.rc)
+
+target_compile_definitions(7e.motion-Installer PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX SEVEN_VERSION="${APP_VERSION}")
+
+if(MSVC)
+    target_compile_options(7e.motion-Installer PRIVATE /W3 /utf-8 /EHsc /GS /guard:cf /O2 /Zc:inline)
+    target_link_options(7e.motion-Installer PRIVATE /MANIFEST:NO $<$<CONFIG:Release>:/LTCG /OPT:REF /OPT:ICF /DYNAMICBASE /NXCOMPAT /HIGHENTROPYVA /GUARD:CF>)
+    if(CMAKE_MT)
+        add_custom_command(TARGET 7e.motion-Installer POST_BUILD
+            COMMAND "${CMAKE_MT}" -nologo -manifest "${CMAKE_SOURCE_DIR}/resources/app.manifest" -outputresource:$<TARGET_FILE_NAME:7e.motion-Installer>$<SEMICOLON>1
+            WORKING_DIRECTORY $<TARGET_FILE_DIR:7e.motion-Installer> VERBATIM)
+    endif()
+endif()
+
+target_link_libraries(7e.motion-Installer PRIVATE winhttp shell32 ole32 shlwapi advapi32 user32)
