@@ -1,0 +1,6 @@
+﻿{
+  "version": "1.4.0",
+  "name": "Svn.frame",
+  "download_url": "https://github.com/7edhee/Svn.frame/releases/download/1.4.0/Svn.frame_portable.exe",
+  "notes": "1.4.0: scrollable settings + flicker-free; no per-key respawn."
+}
